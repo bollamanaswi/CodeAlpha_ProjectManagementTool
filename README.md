@@ -1,6 +1,6 @@
 # CodeAlpha Project Management Tool
 
-A collaborative Trello-style project manager built with Express, SQLite, EJS, and Socket.IO.
+A collaborative Trello-style project manager built with Express, SQLite, and Socket.IO.
 
 ## Features
 
