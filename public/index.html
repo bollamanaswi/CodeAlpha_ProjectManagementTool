@@ -1,38 +1,633 @@
+```html
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f7f7f5"><title>Projectly — Work, together</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f7f7f5">
+  <title>Projectly — Work, together</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css"><script src="/socket.io/socket.io.js" defer></script><script src="/app.js" defer></script>
+
+  <link rel="stylesheet" href="/style.css">
+  <script src="/socket.io/socket.io.js" defer></script>
+  <script src="/app.js" defer></script>
 </head>
+
 <body>
+
+  <!-- LOGIN AND REGISTRATION -->
   <section id="auth-screen" class="auth-screen">
-    <aside class="auth-art"><div class="brand light"><span class="brand-mark">p</span> projectly</div><div class="auth-art-copy"><div class="tiny-label">A LITTLE MORE IN SYNC</div><h1>Make room<br>for great work.</h1><p>Bring your people, projects and plans into one calm place.</p>
-      <div class="preview-card"><div class="preview-top"><span>Website refresh</span><span class="live-dot"></span></div><div class="preview-progress"><i></i></div><div class="preview-bottom"><div class="avatar-stack"><b>J</b><b>M</b><b>A</b></div><span>3 of 5 tasks done</span><span>↗</span></div></div>
-    </div><div class="auth-art-foot">GOOD WORK HAPPENS TOGETHER <span>✳</span></div></aside>
-    <main class="auth-main"><div class="auth-mobile-brand brand"><span class="brand-mark">p</span> projectly</div><div class="auth-box"><div id="auth-heading" class="eyebrow">YOUR WORKSPACE AWAITS</div><h2 id="auth-title">Welcome back.</h2><p id="auth-subtitle" class="muted">Log in to pick up where your team left off.</p>
-      <form id="auth-form" class="form-stack"><div id="name-wrap" class="field" hidden><label for="name">Your name</label><input id="name" autocomplete="name" placeholder="Jamie Chen"></div><div class="field"><label id="identity-label" for="identity">Email or username</label><input id="identity" required autocomplete="username" placeholder="you@company.com"></div><div class="field"><div class="label-row"><label for="password">Password</label><span id="pass-hint" class="hint">At least 8 characters</span></div><input id="password" type="password" required autocomplete="current-password" placeholder="••••••••"></div><button class="button primary wide" id="auth-submit">Log in <span>→</span></button><div id="auth-error" class="error" role="alert"></div></form>
-      <p class="switch-auth"><span id="switch-caption">New to Projectly?</span> <button type="button" id="switch-auth">Create an account</button></p></div><div class="auth-foot">PROJECTLY <span>·</span> GOOD WORK, TOGETHER</div></main>
-  </section>
-  <div id="app-screen" class="app-shell" hidden>
-    <aside class="sidebar"><div class="brand"><span class="brand-mark">p</span> projectly</div><div class="workspace-switch"><span class="workspace-icon">W</span><div><strong>Workspace</strong><small>Free plan</small></div><span class="chevron">⌄</span></div>
-      <nav class="side-nav"><div class="nav-label">WORKSPACE</div><button class="nav-item active"><span>▦</span> Projects <span id="project-total" class="nav-count">0</span></button><button class="nav-item" id="my-tasks-nav"><span>✓</span> My tasks</button><button class="nav-item" id="inbox-nav"><span>♧</span> Inbox <i id="inbox-dot"></i></button></nav>
-      <div class="projects-head"><div class="nav-label">YOUR PROJECTS</div><button id="new-project-open" class="icon-button" aria-label="Create project">＋</button></div><div id="project-list" class="project-list"></div>
-      <div class="sidebar-bottom"><div class="help-card"><div class="help-symbol">✳</div><strong>A little help?</strong><p>Good projects start with good plans.</p><button id="help-button">Explore tips <span>↗</span></button></div><div class="user-card"><div class="user-avatar" id="user-avatar">J</div><div class="user-info"><strong id="user-name">Jamie Chen</strong><small>Free workspace</small></div><button id="logout-button" class="icon-button" title="Log out">↗</button></div></div>
+
+    <aside class="auth-art">
+      <div class="brand light">
+        <span class="brand-mark">p</span> projectly
+      </div>
+
+      <div class="auth-art-copy">
+        <div class="tiny-label">A LITTLE MORE IN SYNC</div>
+        <h1>Make room<br>for great work.</h1>
+        <p>Bring your people, projects and plans into one calm place.</p>
+
+        <div class="preview-card">
+          <div class="preview-top">
+            <span>Website refresh</span>
+            <span class="live-dot"></span>
+          </div>
+          <div class="preview-progress"><i></i></div>
+          <div class="preview-bottom">
+            <div class="avatar-stack">
+              <b>J</b><b>M</b><b>A</b>
+            </div>
+            <span>3 of 5 tasks done</span>
+            <span>↗</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-art-foot">
+        GOOD WORK HAPPENS TOGETHER <span>✳</span>
+      </div>
     </aside>
-    <main class="main-area"><header class="topbar"><div class="breadcrumbs"><span>Projects</span><span class="slash">/</span><strong id="crumb-project">Overview</strong></div><div class="top-actions"><label class="search"><span>⌕</span><input id="search-input" placeholder="Search tasks..."><kbd>⌘ K</kbd></label><button class="top-icon" id="notifications-button" aria-label="Notifications">♧<i id="notification-dot"></i></button><div class="top-avatar" id="top-avatar">J</div></div></header>
-      <section id="overview-view" class="content overview"><div class="welcome-row"><div><div class="eyebrow">SUNDAY, DECEMBER 13 <span>✳</span></div><h1>Let’s get things <em>moving.</em></h1><p class="muted">A little progress adds up to big things.</p></div><button class="button primary" id="new-project-button">＋ New project</button></div>
-        <div class="overview-stats"><div class="stat-card"><div class="stat-icon lavender">▦</div><div><span>Active projects</span><strong id="stat-projects">0</strong><small>Keep the momentum</small></div></div><div class="stat-card"><div class="stat-icon mint">◷</div><div><span>Tasks in progress</span><strong id="stat-doing">0</strong><small>One step at a time</small></div></div><div class="stat-card"><div class="stat-icon peach">✓</div><div><span>Completed tasks</span><strong id="stat-done">0</strong><small>Look at you go</small></div></div></div>
-        <div class="section-heading"><div><div class="eyebrow">YOUR TEAM’S CANVAS</div><h2>Recent projects <span class="heading-count" id="recent-count">0</span></h2></div><button id="view-all" class="text-button">View all <span>→</span></button></div><div id="project-cards" class="project-cards"></div>
-        <div class="bottom-grid"><div class="activity-panel"><div class="section-heading compact"><div><div class="eyebrow">THE LATEST</div><h2>Recent activity</h2></div><button class="text-button" id="activity-more">See all →</button></div><div id="activity-list" class="activity-list"></div></div><div class="quote-card"><div class="quote-asterisk">✳</div><p>“Alone we can do so little; together we can do so much.”</p><span>HELEN KELLER</span><div class="quote-orbit"></div></div></div>
-      </section>
-      <section id="board-view" class="content board-view" hidden><div class="board-title-row"><div><div class="eyebrow">PROJECT BOARD <span class="live-indicator"><i></i> LIVE</span></div><h1 id="board-title">Project name</h1><p id="board-description" class="muted"></p></div><div class="board-actions"><div id="member-avatars" class="avatar-stack board-avatars"></div><button id="invite-button" class="button secondary">＋ Invite</button><button id="new-task-button" class="button primary">＋ Add task</button></div></div><div class="board-toolbar"><div class="board-tabs"><button class="tab active">Board</button><button class="tab" id="list-tab">List</button><button class="tab" id="timeline-tab">Timeline</button></div><div class="board-filters"><label class="filter-select"><span>Filter</span><select id="priority-filter"><option value="">All priorities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label><button class="filter-button" id="sort-button">↕ Sort</button></div></div><div id="board-columns" class="board-columns"></div></section>
-      <div id="toast" class="toast" role="status"></div>
+
+    <main class="auth-main">
+
+      <div class="auth-mobile-brand brand">
+        <span class="brand-mark">p</span> projectly
+      </div>
+
+      <div class="auth-box">
+        <div id="auth-heading" class="eyebrow">YOUR WORKSPACE AWAITS</div>
+
+        <h2 id="auth-title">Welcome back.</h2>
+
+        <p id="auth-subtitle" class="muted">
+          Log in to pick up where your team left off.
+        </p>
+
+        <form id="auth-form" class="form-stack">
+
+          <div id="name-wrap" class="field" hidden>
+            <label for="name">Your name</label>
+            <input id="name" autocomplete="name" placeholder="Jamie Chen">
+          </div>
+
+          <div class="field">
+            <label id="identity-label" for="identity">
+              Email or username
+            </label>
+            <input
+              id="identity"
+              required
+              autocomplete="username"
+              placeholder="you@company.com">
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="password">Password</label>
+              <span id="pass-hint" class="hint">
+                At least 8 characters
+              </span>
+            </div>
+
+            <input
+              id="password"
+              type="password"
+              required
+              autocomplete="current-password"
+              placeholder="••••••••">
+          </div>
+
+          <button class="button primary wide" id="auth-submit">
+            Log in <span>→</span>
+          </button>
+
+          <div id="auth-error" class="error" role="alert"></div>
+
+        </form>
+
+        <p class="switch-auth">
+          <span id="switch-caption">New to Projectly?</span>
+          <button type="button" id="switch-auth">
+            Create an account
+          </button>
+        </p>
+
+      </div>
+
+      <div class="auth-foot">
+        PROJECTLY <span>·</span> GOOD WORK, TOGETHER
+      </div>
+
     </main>
+  </section>
+
+
+  <!-- MAIN APPLICATION -->
+  <div id="app-screen" class="app-shell" hidden>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+      <div class="brand">
+        <span class="brand-mark">p</span> projectly
+      </div>
+
+      <div class="workspace-switch">
+        <span class="workspace-icon">W</span>
+        <div>
+          <strong>Workspace</strong>
+          <small>Free plan</small>
+        </div>
+        <span class="chevron">⌄</span>
+      </div>
+
+      <nav class="side-nav">
+
+        <div class="nav-label">WORKSPACE</div>
+
+        <button class="nav-item active">
+          <span>▦</span>
+          Projects
+          <span id="project-total" class="nav-count">0</span>
+        </button>
+
+        <button class="nav-item" id="my-tasks-nav">
+          <span>✓</span> My tasks
+        </button>
+
+        <button class="nav-item" id="inbox-nav">
+          <span>♧</span> Inbox
+          <i id="inbox-dot"></i>
+        </button>
+
+      </nav>
+
+      <div class="projects-head">
+        <div class="nav-label">YOUR PROJECTS</div>
+        <button
+          id="new-project-open"
+          class="icon-button"
+          aria-label="Create project">
+          ＋
+        </button>
+      </div>
+
+      <div id="project-list" class="project-list"></div>
+
+      <div class="sidebar-bottom">
+
+        <div class="help-card">
+          <div class="help-symbol">✳</div>
+          <strong>A little help?</strong>
+          <p>Good projects start with good plans.</p>
+          <button id="help-button">
+            Explore tips <span>↗</span>
+          </button>
+        </div>
+
+        <div class="user-card">
+          <div class="user-avatar" id="user-avatar">J</div>
+
+          <div class="user-info">
+            <strong id="user-name">Jamie Chen</strong>
+            <small>Free workspace</small>
+          </div>
+
+          <button
+            id="logout-button"
+            class="icon-button"
+            title="Log out">
+            ↗
+          </button>
+        </div>
+
+      </div>
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-area">
+
+      <header class="topbar">
+
+        <div class="breadcrumbs">
+          <span>Projects</span>
+          <span class="slash">/</span>
+          <strong id="crumb-project">Overview</strong>
+        </div>
+
+        <div class="top-actions">
+
+          <label class="search">
+            <span>⌕</span>
+            <input id="search-input" placeholder="Search tasks...">
+            <kbd>⌘ K</kbd>
+          </label>
+
+          <button
+            class="top-icon"
+            id="notifications-button"
+            aria-label="Notifications">
+            ♧<i id="notification-dot"></i>
+          </button>
+
+          <div class="top-avatar" id="top-avatar">J</div>
+
+        </div>
+      </header>
+
+
+      <!-- PROJECT OVERVIEW -->
+      <section id="overview-view" class="content overview">
+
+        <div class="welcome-row">
+
+          <div>
+            <div class="eyebrow">
+              SUNDAY, DECEMBER 13 <span>✳</span>
+            </div>
+
+            <h1>Let’s get things <em>moving.</em></h1>
+
+            <p class="muted">
+              A little progress adds up to big things.
+            </p>
+          </div>
+
+          <button class="button primary" id="new-project-button">
+            ＋ New project
+          </button>
+
+        </div>
+
+
+        <!-- STATISTICS -->
+        <div class="overview-stats">
+
+          <div class="stat-card">
+            <div class="stat-icon lavender">▦</div>
+            <div>
+              <span>Active projects</span>
+              <strong id="stat-projects">0</strong>
+              <small>Keep the momentum</small>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon mint">◷</div>
+            <div>
+              <span>Tasks in progress</span>
+              <strong id="stat-doing">0</strong>
+              <small>One step at a time</small>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon peach">✓</div>
+            <div>
+              <span>Completed tasks</span>
+              <strong id="stat-done">0</strong>
+              <small>Look at you go</small>
+            </div>
+          </div>
+
+        </div>
+
+
+        <!-- RECENT PROJECTS -->
+        <div class="section-heading">
+
+          <div>
+            <div class="eyebrow">YOUR TEAM’S CANVAS</div>
+            <h2>
+              Recent projects
+              <span class="heading-count" id="recent-count">0</span>
+            </h2>
+          </div>
+
+          <button id="view-all" class="text-button">
+            View all <span>→</span>
+          </button>
+
+        </div>
+
+        <div id="project-cards" class="project-cards"></div>
+
+
+        <!-- RECENT ACTIVITY -->
+        <div class="bottom-grid">
+
+          <div class="activity-panel">
+
+            <div class="section-heading compact">
+
+              <div>
+                <div class="eyebrow">THE LATEST</div>
+                <h2>Recent activity</h2>
+              </div>
+
+              <button class="text-button" id="activity-more">
+                See all →
+              </button>
+
+            </div>
+
+            <div id="activity-list" class="activity-list"></div>
+
+          </div>
+
+
+          <div class="quote-card">
+            <div class="quote-asterisk">✳</div>
+            <p>
+              “Alone we can do so little; together we can do so much.”
+            </p>
+            <span>HELEN KELLER</span>
+            <div class="quote-orbit"></div>
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- PROJECT BOARD -->
+      <section id="board-view" class="content board-view" hidden>
+
+        <div class="board-title-row">
+
+          <div>
+            <div class="eyebrow">
+              PROJECT BOARD
+              <span class="live-indicator">
+                <i></i> LIVE
+              </span>
+            </div>
+
+            <h1 id="board-title">Project name</h1>
+
+            <p id="board-description" class="muted"></p>
+          </div>
+
+          <div class="board-actions">
+
+            <div
+              id="member-avatars"
+              class="avatar-stack board-avatars">
+            </div>
+
+            <button id="invite-button" class="button secondary">
+              ＋ Invite
+            </button>
+
+            <button id="new-task-button" class="button primary">
+              ＋ Add task
+            </button>
+
+          </div>
+
+        </div>
+
+
+        <!-- BOARD FILTERS -->
+        <div class="board-toolbar">
+
+          <div class="board-tabs">
+            <button class="tab active">Board</button>
+            <button class="tab" id="list-tab">List</button>
+            <button class="tab" id="timeline-tab">Timeline</button>
+          </div>
+
+          <div class="board-filters">
+
+            <label class="filter-select">
+              <span>Filter</span>
+
+              <select id="priority-filter">
+                <option value="">All priorities</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </label>
+
+            <button class="filter-button" id="sort-button">
+              ↕ Sort
+            </button>
+
+          </div>
+
+        </div>
+
+        <div id="board-columns" class="board-columns"></div>
+
+      </section>
+
+
+      <div id="toast" class="toast" role="status"></div>
+
+    </main>
+
   </div>
-  <div id="modal-backdrop" class="modal-backdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button id="modal-close" class="modal-close" aria-label="Close dialog">×</button><div id="modal-kicker" class="eyebrow">LET’S PLAN</div><h2 id="modal-title">New project</h2><p id="modal-subtitle" class="muted">Give your team a place to make progress.</p><form id="modal-form" class="form-stack"><div id="project-fields"><div class="field"><label for="project-name">Project name</label><input id="project-name" maxlength="80" placeholder="e.g. Website refresh" required></div><div class="field"><label for="project-description">Description <span class="optional">OPTIONAL</span></label><textarea id="project-description" rows="3" maxlength="500" placeholder="What are we working toward?"></textarea></div></div><div id="task-fields" hidden><div class="field"><label for="task-name">Task name</label><input id="task-name" maxlength="120" placeholder="e.g. Design the landing page" required></div><div class="field"><label for="task-description">Description</label><textarea id="task-description" rows="3" maxlength="2000" placeholder="Add a few helpful details..."></textarea></div><div class="form-row"><div class="field"><label for="task-assignee">Assignee</label><select id="task-assignee"></select></div><div class="field"><label for="task-priority">Priority</label><select id="task-priority"><option value="medium">Medium</option><option value="high">High</option><option value="low">Low</option></select></div></div><div class="form-row"><div class="field"><label for="task-due">Due date</label><input id="task-due" type="date"></div><div class="field"><label for="task-status">Column</label><select id="task-status"><option value="todo">To do</option><option value="doing">In progress</option><option value="done">Done</option></select></div></div></div><div id="member-fields" hidden><div class="field"><label for="member-username">Username</label><input id="member-username" placeholder="their username" required></div></div><div id="modal-error" class="error"></div><button class="button primary wide" id="modal-submit">Create project <span>→</span></button></form></section></div>
-  <div id="task-drawer-backdrop" class="drawer-backdrop" hidden><aside class="task-drawer"><button id="drawer-close" class="modal-close" aria-label="Close task">×</button><div id="drawer-content"></div></aside></div>
-  <div id="notification-panel" class="notification-panel" hidden><div class="section-heading compact"><div><div class="eyebrow">YOUR INBOX</div><h2>Notifications</h2></div><button class="icon-button" id="notification-close">×</button></div><div id="notification-list"></div></div>
-</body></html>
+
+
+  <!-- MODAL -->
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+
+    <section
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title">
+
+      <button
+        id="modal-close"
+        class="modal-close"
+        aria-label="Close dialog">
+        ×
+      </button>
+
+      <div id="modal-kicker" class="eyebrow">LET’S PLAN</div>
+
+      <h2 id="modal-title">New project</h2>
+
+      <p id="modal-subtitle" class="muted">
+        Give your team a place to make progress.
+      </p>
+
+      <form id="modal-form" class="form-stack">
+
+        <!-- PROJECT FIELDS -->
+        <div id="project-fields">
+
+          <div class="field">
+            <label for="project-name">Project name</label>
+
+            <input
+              id="project-name"
+              maxlength="80"
+              placeholder="e.g. Website refresh"
+              required>
+          </div>
+
+          <div class="field">
+            <label for="project-description">
+              Description
+              <span class="optional">OPTIONAL</span>
+            </label>
+
+            <textarea
+              id="project-description"
+              rows="3"
+              maxlength="500"
+              placeholder="What are we working toward?">
+            </textarea>
+          </div>
+
+        </div>
+
+
+        <!-- TASK FIELDS -->
+        <div id="task-fields" hidden>
+
+          <div class="field">
+            <label for="task-name">Task name</label>
+
+            <input
+              id="task-name"
+              maxlength="120"
+              placeholder="e.g. Design the landing page"
+              required>
+          </div>
+
+          <div class="field">
+            <label for="task-description">Description</label>
+
+            <textarea
+              id="task-description"
+              rows="3"
+              maxlength="2000"
+              placeholder="Add a few helpful details...">
+            </textarea>
+          </div>
+
+          <div class="form-row">
+
+            <div class="field">
+              <label for="task-assignee">Assignee</label>
+              <select id="task-assignee"></select>
+            </div>
+
+            <div class="field">
+              <label for="task-priority">Priority</label>
+
+              <select id="task-priority">
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+
+          </div>
+
+          <div class="form-row">
+
+            <div class="field">
+              <label for="task-due">Due date</label>
+              <input id="task-due" type="date">
+            </div>
+
+            <div class="field">
+              <label for="task-status">Column</label>
+
+              <select id="task-status">
+                <option value="todo">To do</option>
+                <option value="doing">In progress</option>
+                <option value="done">Done</option>
+              </select>
+            </div>
+
+          </div>
+
+        </div>
+
+
+        <!-- MEMBER FIELDS -->
+        <div id="member-fields" hidden>
+
+          <div class="field">
+            <label for="member-username">Username</label>
+
+            <input
+              id="member-username"
+              placeholder="their username"
+              required>
+          </div>
+
+          <div class="field">
+            <label>Current team members</label>
+            <div id="member-list"></div>
+          </div>
+
+        </div>
+
+
+        <div id="modal-error" class="error"></div>
+
+        <button class="button primary wide" id="modal-submit">
+          Create project <span>→</span>
+        </button>
+
+      </form>
+
+    </section>
+
+  </div>
+
+
+  <!-- TASK DETAILS DRAWER -->
+  <div id="task-drawer-backdrop" class="drawer-backdrop" hidden>
+
+    <aside class="task-drawer">
+
+      <button
+        id="drawer-close"
+        class="modal-close"
+        aria-label="Close task">
+        ×
+      </button>
+
+      <div id="drawer-content"></div>
+
+    </aside>
+
+  </div>
+
+
+  <!-- NOTIFICATIONS -->
+  <div id="notification-panel" class="notification-panel" hidden>
+
+    <div class="section-heading compact">
+
+      <div>
+        <div class="eyebrow">YOUR INBOX</div>
+        <h2>Notifications</h2>
+      </div>
+
+      <button class="icon-button" id="notification-close">
+        ×
+      </button>
+
+    </div>
+
+    <div id="notification-list"></div>
+
+  </div>
+
+</body>
+</html>
+```

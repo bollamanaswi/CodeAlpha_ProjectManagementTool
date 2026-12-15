@@ -46,6 +46,7 @@ const run = (sql, ...args) => db.prepare(sql).run(...args);
 const clean = value => typeof value === 'string' ? value.trim() : '';
 function auth(req, res, next) { if (!req.session.userId) return res.status(401).json({ error: 'Please log in to continue.' }); next(); }
 function member(projectId, userId) { return !!one('SELECT 1 FROM project_members WHERE project_id=? AND user_id=?', projectId, userId); }
+function isManager(projectId, userId) { return !!one('SELECT 1 FROM projects WHERE id=? AND owner_id=?', projectId, userId); }
 function taskForUser(taskId, userId) {
   return one(`SELECT t.*, p.name project_name FROM tasks t JOIN projects p ON p.id=t.project_id JOIN project_members m ON m.project_id=p.id WHERE t.id=? AND m.user_id=?`, taskId, userId);
 }
@@ -94,7 +95,7 @@ app.post('/api/projects/:id/members', auth, (req, res) => {
   notify(user.id, id, null, `You were added to ${project.name}`); emitBoard(id); res.json(boardPayload(id));
 });
 app.post('/api/projects/:id/tasks', auth, (req, res) => {
-  const projectId = Number(req.params.id); if (!member(projectId, req.session.userId)) return res.status(403).json({ error: 'Project access required.' });
+  const projectId = Number(req.params.id); if (!isManager(projectId, req.session.userId)) return res.status(403).json({ error: 'Only the project manager can create tasks.' });
   const title = clean(req.body.title).slice(0, 120); if (!title) return res.status(400).json({ error: 'Task title is required.' });
   const status = ['todo','doing','done'].includes(req.body.status) ? req.body.status : 'todo'; const priority = ['low','medium','high'].includes(req.body.priority) ? req.body.priority : 'medium';
   let assigneeId = req.body.assigneeId ? Number(req.body.assigneeId) : null; if (assigneeId && !member(projectId, assigneeId)) return res.status(400).json({ error: 'Assignee must be a project member.' });
@@ -103,20 +104,40 @@ app.post('/api/projects/:id/tasks', auth, (req, res) => {
   emitBoard(projectId); res.status(201).json(boardPayload(projectId));
 });
 app.patch('/api/tasks/:id', auth, (req, res) => {
-  const task = taskForUser(Number(req.params.id), req.session.userId); if (!task) return res.status(404).json({ error: 'Task not found.' });
-  const title = req.body.title === undefined ? task.title : clean(req.body.title).slice(0, 120); if (!title) return res.status(400).json({ error: 'Task title is required.' });
-  const status = req.body.status && ['todo','doing','done'].includes(req.body.status) ? req.body.status : task.status;
-  const priority = req.body.priority && ['low','medium','high'].includes(req.body.priority) ? req.body.priority : task.priority;
-  let assignee = req.body.assigneeId === undefined ? task.assignee_id : (req.body.assigneeId ? Number(req.body.assigneeId) : null);
-  if (assignee && !member(task.project_id, assignee)) return res.status(400).json({ error: 'Assignee must be a project member.' });
-  run('UPDATE tasks SET title=?,description=?,status=?,priority=?,assignee_id=?,due_date=?,updated_at=CURRENT_TIMESTAMP WHERE id=?', title, req.body.description === undefined ? task.description : clean(req.body.description).slice(0, 2000), status, priority, assignee, req.body.dueDate === undefined ? task.due_date : (clean(req.body.dueDate) || null), task.id);
-  if (assignee && assignee !== task.assignee_id && assignee !== req.session.userId) notify(assignee, task.project_id, task.id, `A task was assigned to you: ${title}`);
+  const task = taskForUser(Number(req.params.id), req.session.userId);
+  if (!task) return res.status(404).json({ error: 'Task not found.' });
+  const manager = isManager(task.project_id, req.session.userId);
+  if (!manager) {
+    if (task.assignee_id !== req.session.userId) return res.status(403).json({ error: 'Team members can update only their own assigned tasks.' });
+    if (Object.keys(req.body).some(key => key !== 'status')) return res.status(403).json({ error: 'Team members can only change task status.' });
+    if (!['todo', 'doing', 'done'].includes(req.body.status)) return res.status(400).json({ error: 'Choose a valid task status.' });
+    run('UPDATE tasks SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?', req.body.status, task.id);
+  } else {
+    const title = req.body.title === undefined ? task.title : clean(req.body.title).slice(0, 120);
+    if (!title) return res.status(400).json({ error: 'Task title is required.' });
+    const status = req.body.status && ['todo','doing','done'].includes(req.body.status) ? req.body.status : task.status;
+    const priority = req.body.priority && ['low','medium','high'].includes(req.body.priority) ? req.body.priority : task.priority;
+    const assignee = req.body.assigneeId === undefined ? task.assignee_id : (req.body.assigneeId ? Number(req.body.assigneeId) : null);
+    if (assignee && !member(task.project_id, assignee)) return res.status(400).json({ error: 'Assignee must be a project member.' });
+    run('UPDATE tasks SET title=?,description=?,status=?,priority=?,assignee_id=?,due_date=?,updated_at=CURRENT_TIMESTAMP WHERE id=?', title, req.body.description === undefined ? task.description : clean(req.body.description).slice(0, 2000), status, priority, assignee, req.body.dueDate === undefined ? task.due_date : (clean(req.body.dueDate) || null), task.id);
+    if (assignee && assignee !== task.assignee_id && assignee !== req.session.userId) notify(assignee, task.project_id, task.id, `A task was assigned to you: ${title}`);
+  }
   emitBoard(task.project_id); res.json(boardPayload(task.project_id));
 });
 app.delete('/api/tasks/:id', auth, (req, res) => {
-  const task = taskForUser(Number(req.params.id), req.session.userId); if (!task) return res.status(404).json({ error: 'Task not found.' });
-  const project = one('SELECT * FROM projects WHERE id=?', task.project_id); if (project.owner_id !== req.session.userId && task.creator_id !== req.session.userId) return res.status(403).json({ error: 'Only the owner or task creator can remove this task.' });
+  const task = taskForUser(Number(req.params.id), req.session.userId);
+  if (!task) return res.status(404).json({ error: 'Task not found.' });
+  if (!isManager(task.project_id, req.session.userId)) return res.status(403).json({ error: 'Only the project manager can delete tasks.' });
   run('DELETE FROM tasks WHERE id=?', task.id); emitBoard(task.project_id); res.json(boardPayload(task.project_id));
+});
+app.delete('/api/projects/:id/members/:userId', auth, (req, res) => {
+  const projectId = Number(req.params.id), userId = Number(req.params.userId);
+  if (!isManager(projectId, req.session.userId)) return res.status(403).json({ error: 'Only the project manager can remove team members.' });
+  if (userId === req.session.userId) return res.status(400).json({ error: 'The manager cannot remove themselves.' });
+  if (!member(projectId, userId)) return res.status(404).json({ error: 'Team member not found.' });
+  run('DELETE FROM project_members WHERE project_id=? AND user_id=?', projectId, userId);
+  run('UPDATE tasks SET assignee_id=NULL WHERE project_id=? AND assignee_id=?', projectId, userId);
+  emitBoard(projectId); res.json(boardPayload(projectId));
 });
 app.get('/api/tasks/:id/comments', auth, (req, res) => { const task = taskForUser(Number(req.params.id), req.session.userId); if (!task) return res.status(404).json({ error: 'Task not found.' }); res.json({ comments: all('SELECT c.*,u.username FROM comments c JOIN users u ON u.id=c.user_id WHERE task_id=? ORDER BY c.created_at', task.id) }); });
 app.post('/api/tasks/:id/comments', auth, (req, res) => {
