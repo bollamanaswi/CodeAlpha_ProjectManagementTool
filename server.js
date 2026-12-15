@@ -7,6 +7,9 @@ const session = require('express-session');
 const SQLiteStore = require('connect-sqlite3')(session);
 const Database = require('better-sqlite3');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
+const nodemailer = require('nodemailer');
+const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
 const { Server } = require('socket.io');
 
@@ -26,6 +29,13 @@ CREATE TABLE IF NOT EXISTS project_members (project_id INTEGER REFERENCES projec
 CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, title TEXT NOT NULL, description TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'todo', priority TEXT NOT NULL DEFAULT 'medium', assignee_id INTEGER REFERENCES users(id) ON DELETE SET NULL, due_date TEXT, creator_id INTEGER NOT NULL REFERENCES users(id), created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id), body TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS notifications (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE, message TEXT NOT NULL, is_read INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS password_resets (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at INTEGER NOT NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 `);
 const sessionMiddleware = session({
   store: new SQLiteStore({ db: 'sessions.sqlite', dir: dataDir }),
@@ -44,6 +54,32 @@ const one = (sql, ...args) => db.prepare(sql).get(...args);
 const all = (sql, ...args) => db.prepare(sql).all(...args);
 const run = (sql, ...args) => db.prepare(sql).run(...args);
 const clean = value => typeof value === 'string' ? value.trim() : '';
+
+const passwordResetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many password reset requests. Please try again later.' }
+});
+
+const mailConfigured = Boolean(
+  process.env.SMTP_HOST &&
+  process.env.SMTP_USER &&
+  process.env.SMTP_PASS &&
+  process.env.FROM_EMAIL
+);
+
+const mailer = mailConfigured ? nodemailer.createTransport({
+  host: process.env.SMTP_HOST,
+  port: Number(process.env.SMTP_PORT || 587),
+  secure: String(process.env.SMTP_SECURE || 'false').toLowerCase() === 'true',
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS
+  }
+}) : null;
+
 function auth(req, res, next) { if (!req.session.userId) return res.status(401).json({ error: 'Please log in to continue.' }); next(); }
 function member(projectId, userId) { return !!one('SELECT 1 FROM project_members WHERE project_id=? AND user_id=?', projectId, userId); }
 function isManager(projectId, userId) { return !!one('SELECT 1 FROM projects WHERE id=? AND owner_id=?', projectId, userId); }
@@ -77,6 +113,79 @@ app.post('/api/login', async (req, res) => {
   if (!user || !(await bcrypt.compare(req.body.password || '', user.password_hash))) return res.status(401).json({ error: 'Username/email or password is incorrect.' });
   req.session.userId = user.id; res.json({ user: { id: user.id, username: user.username, email: user.email } });
 });
+
+app.post('/api/forgot-password', passwordResetLimiter, async (req, res) => {
+  const genericMessage = 'If an account with that email exists, a password reset link has been sent.';
+  const email = clean(req.body.email).toLowerCase();
+
+  if (!/^\\S+@\\S+\\.\\S+$/.test(email)) {
+    return res.json({ message: genericMessage });
+  }
+
+  const user = one('SELECT id, email FROM users WHERE email=?', email);
+  if (!user) return res.json({ message: genericMessage });
+
+  if (!mailer) {
+    console.error('Password reset email is not configured. Set SMTP_HOST, SMTP_USER, SMTP_PASS and FROM_EMAIL in .env.');
+    return res.status(503).json({ error: 'Email service is not configured yet. Please ask the project administrator to configure SMTP settings.' });
+  }
+
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const expiresAt = Date.now() + 30 * 60 * 1000;
+
+  run('DELETE FROM password_resets WHERE user_id=?', user.id);
+  run('INSERT INTO password_resets(user_id, token_hash, expires_at) VALUES(?,?,?)',
+    user.id, tokenHash, expiresAt);
+
+  const appUrl = (process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+  const resetLink = `${appUrl}/?token=${encodeURIComponent(token)}`;
+
+  try {
+    await mailer.sendMail({
+      from: process.env.FROM_EMAIL,
+      to: user.email,
+      subject: 'Reset your Projectly password',
+      text: `We received a request to reset your Projectly password. This link expires in 30 minutes: ${resetLink}\n\nIf you did not request this, you can ignore this email.`,
+      html: `<p>We received a request to reset your Projectly password.</p><p><a href="${resetLink}">Reset your password</a></p><p>This link expires in 30 minutes. If you did not request this, you can ignore this email.</p>`
+    });
+    return res.json({ message: genericMessage });
+  } catch (error) {
+    run('DELETE FROM password_resets WHERE user_id=?', user.id);
+    console.error('Could not send password reset email:', error.message);
+    return res.status(503).json({ error: 'The password reset email could not be sent. Please check the email settings and try again.' });
+  }
+});
+
+app.post('/api/reset-password', passwordResetLimiter, async (req, res) => {
+  const token = clean(req.body.token);
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+
+  if (!/^[a-f0-9]{64}$/i.test(token) || password.length < 8) {
+    return res.status(400).json({ error: 'The reset link is invalid or expired, or the password is too short.' });
+  }
+
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const reset = one(
+    'SELECT user_id FROM password_resets WHERE token_hash=? AND expires_at>?',
+    tokenHash,
+    Date.now()
+  );
+
+  if (!reset) {
+    return res.status(400).json({ error: 'This password reset link is invalid or has expired. Request a new one.' });
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  const completeReset = db.transaction(() => {
+    run('UPDATE users SET password_hash=? WHERE id=?', passwordHash, reset.user_id);
+    run('DELETE FROM password_resets WHERE user_id=?', reset.user_id);
+  });
+  completeReset();
+
+  return res.json({ message: 'Your password has been reset. You can now log in with your new password.' });
+});
+
 app.post('/api/logout', auth, (req, res) => req.session.destroy(() => res.json({ ok: true })));
 app.get('/api/projects', auth, (req, res) => res.json({ projects: all(`SELECT p.*,m.role,(SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id) task_count FROM projects p JOIN project_members m ON m.project_id=p.id WHERE m.user_id=? ORDER BY p.created_at DESC`, req.session.userId) }));
 app.post('/api/projects', auth, (req, res) => {

@@ -3,17 +3,24 @@
   "version": "1.0.0",
   "description": "Collaborative project boards with tasks, comments, and live updates",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "dev": "node server.js" },
-  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "bcryptjs": "^2.4.3",
-    "better-sqlite3": "^11.7.0",
+    "better-sqlite3": "^11.10.0",
     "connect-sqlite3": "^0.9.15",
     "dotenv": "^16.4.7",
     "ejs": "^3.1.10",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.6",
     "express-session": "^1.18.1",
     "helmet": "^8.0.0",
+    "nodemailer": "^10.6.7",
     "socket.io": "^4.8.1"
   }
 }

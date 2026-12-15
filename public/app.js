@@ -1,7 +1,7 @@
 (() => {
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let me = null, projects = [], currentProject = null, socket = null, modalMode = 'project', activeTask = null, search = '', priorityFilter = '', toastTimer;
+  let me = null, projects = [], currentProject = null, socket = null, modalMode = 'project', activeTask = null, search = '', priorityFilter = '', toastTimer, resetToken = null;
   const titles = {todo:'To do',doing:'In progress',done:'Done'};
   async function api(url, options={}) {
     const response = await fetch(url, { credentials:'same-origin', headers:{'Content-Type':'application/json', ...(options.headers||{})}, ...options });
@@ -14,6 +14,10 @@
     $('#app-screen').hidden=true; $('#auth-screen').hidden=false; setAuthMode(register);
   }
   function setAuthMode(register) {
+    $('#reset-form').hidden=true;
+    $('#auth-form').hidden=false;
+    $('.switch-auth').hidden=false;
+    $('#forgot-password-button').hidden=register;
     $('#name-wrap').hidden=!register; $('#auth-title').textContent=register?'Let’s make a good team.':'Welcome back.';
     $('#auth-heading').textContent=register?'START SOMETHING GOOD':'YOUR WORKSPACE AWAITS';
     $('#auth-subtitle').textContent=register?'Create an account to start your workspace.':'Log in to pick up where your team left off.';
@@ -21,6 +25,20 @@
     $('#auth-submit').innerHTML=register?'Create account <span>→</span>':'Log in <span>→</span>';
     $('#switch-caption').textContent=register?'Already have an account?':'New to Projectly?'; $('#switch-auth').textContent=register?'Log in':'Create an account';
     $('#password').autocomplete=register?'new-password':'current-password'; $('#auth-error').textContent='';
+  }
+
+  function showResetForm(token) {
+    resetToken=token;
+    $('#app-screen').hidden=true;
+    $('#auth-screen').hidden=false;
+    $('#auth-form').hidden=true;
+    $('.switch-auth').hidden=true;
+    $('#reset-form').hidden=false;
+    $('#forgot-password-button').hidden=true;
+    $('#auth-heading').textContent='ACCOUNT RECOVERY';
+    $('#auth-title').textContent='Choose a new password.';
+    $('#auth-subtitle').textContent='Enter your new password below. This reset link can only be used once.';
+    $('#reset-error').textContent='';
   }
   function showApp() { $('#auth-screen').hidden=true; $('#app-screen').hidden=false; $('#user-name').textContent=me.username; $('#user-avatar').textContent=me.username[0].toUpperCase(); $('#top-avatar').textContent=me.username[0].toUpperCase(); }
   function colorFor(i){return ['#e8eddf','#eee6dd','#e3e9ed','#eee5ec','#e9e7d9'][i%5]}
@@ -75,6 +93,9 @@
   async function loadNotifications(){try{const {notifications}=await api('/api/notifications');const unread=notifications.some(n=>!n.is_read);$('#notification-dot').hidden=!unread;$('#inbox-dot').hidden=!unread;$('#notification-list').innerHTML=notifications.map(n=>`<div class="notification-item ${n.is_read?'':'unread'}" data-notif-project="${n.project_id||''}" data-notif-task="${n.task_id||''}">${esc(n.message)}<br><small>${new Date(n.created_at+'Z').toLocaleString()}</small></div>`).join('')||'<div class="no-notifications">All caught up. A nice feeling.</div>';$('#notification-list').querySelectorAll('[data-notif-project]').forEach(n=>n.onclick=async()=>{if(n.dataset.notifProject){await openProject(Number(n.dataset.notifProject));if(n.dataset.notifTask)openTask(Number(n.dataset.notifTask));$('#notification-panel').hidden=true}})}catch{}}
   function connectSocket(){socket=io();socket.on('board:changed',data=>{if(currentProject?.project.id===data.project.id){setBoard(data)}else{window.boardCache[data.project.id]=data}loadProjects(true).catch(()=>{});});socket.on('notification',data=>{$('#notification-dot').hidden=false;$('#inbox-dot').hidden=false;toast(data.message);loadNotifications()});socket.on('comment:added',data=>{if(activeTask?.id===data.taskId&&!$('#task-drawer-backdrop').hidden){api(`/api/tasks/${data.taskId}/comments`).then(({comments})=>renderDrawer(activeTask,comments)).catch(()=>{})}})}
   $('#switch-auth').onclick=()=>setAuthMode($('#name-wrap').hidden);$('#auth-form').onsubmit=async e=>{e.preventDefault();$('#auth-error').textContent='';const register=!$('#name-wrap').hidden;try{const payload=register?{username:$('#name').value.trim(),email:$('#identity').value.trim(),password:$('#password').value}:{identity:$('#identity').value.trim(),password:$('#password').value};const data=await api(`/api/${register?'register':'login'}`,{method:'POST',body:JSON.stringify(payload)});me=data.user;showApp();await loadProjects();connectSocket();loadNotifications()}catch(err){$('#auth-error').textContent=err.message}};
+  $('#forgot-password-button').onclick=async()=>{const email=$('#identity').value.trim();if(!email||!email.includes('@')){$('#auth-error').textContent='Enter the email address linked to your account first.';return}$('#auth-error').textContent='';try{const data=await api('/api/forgot-password',{method:'POST',body:JSON.stringify({email})});alert(data.message)}catch(err){$('#auth-error').textContent=err.message}};
+  $('#reset-form').onsubmit=async e=>{e.preventDefault();$('#reset-error').textContent='';const password=$('#reset-password').value;const confirmPassword=$('#reset-confirm-password').value;if(password.length<8){$('#reset-error').textContent='Your password must contain at least 8 characters.';return}if(password!==confirmPassword){$('#reset-error').textContent='The passwords do not match.';return}try{const data=await api('/api/reset-password',{method:'POST',body:JSON.stringify({token:resetToken,password})});alert(data.message);resetToken=null;history.replaceState({},document.title,'/');$('#reset-form').reset();showAuth(false)}catch(err){$('#reset-error').textContent=err.message}};
+  $('#back-to-login').onclick=()=>{resetToken=null;history.replaceState({},document.title,'/');showAuth(false)};
   $('#logout-button').onclick=async()=>{try{await api('/api/logout',{method:'POST'});socket?.disconnect();me=null;projects=[];currentProject=null;showAuth()}catch(e){toast(e.message)}};
   $('#new-project-open').onclick=$('#new-project-button').onclick=()=>openModal('project');$('#view-all').onclick=()=>{if(projects.length)openProject(projects[0].id);else openModal('project')};$('#modal-close').onclick=()=>$('#modal-backdrop').hidden=true;$('#modal-backdrop').onclick=e=>{if(e.target.id==='modal-backdrop')e.currentTarget.hidden=true};$('#modal-form').onsubmit=submitModal;
   $('#new-task-button').onclick=()=>openModal('task');$('#invite-button').onclick=()=>openModal('member');$('#drawer-close').onclick=()=>$('#task-drawer-backdrop').hidden=true;$('#task-drawer-backdrop').onclick=e=>{if(e.target.id==='task-drawer-backdrop')e.currentTarget.hidden=true};$('#priority-filter').onchange=e=>{priorityFilter=e.target.value;renderBoard()};$('#search-input').oninput=e=>{search=e.target.value;renderBoard()};$('#sort-button').onclick=()=>{if(currentProject){currentProject.tasks.reverse();renderBoard()}};
@@ -82,5 +103,5 @@
   $('#my-tasks-nav').onclick=()=>{search=me.username;$('#search-input').value=search;if(currentProject)renderBoard();else{const assigned=projects.flatMap(p=>(window.boardCache[p.id]?.tasks||[]).filter(t=>t.assignee_name===me.username));toast(`${assigned.length} task${assigned.length===1?'':'s'} assigned to you`)}};
   $('#help-button').onclick=()=>toast('Start with one clear goal, then invite your teammates.');$('#activity-more').onclick=()=>toast('You’re seeing the latest project activity.');$('#list-tab').onclick=()=>toast('List view is on the way.');$('#timeline-tab').onclick=()=>toast('Timeline view is on the way.');
   document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#search-input').focus()}if(e.key==='Escape'){$('#modal-backdrop').hidden=true;$('#task-drawer-backdrop').hidden=true;$('#notification-panel').hidden=true}});
-  (async()=>{try{const {user}=await api('/api/me');if(user){me=user;showApp();await loadProjects();connectSocket();loadNotifications()}else showAuth()}catch{showAuth()}})();
+  (async()=>{const token=new URLSearchParams(location.search).get('token');if(token){showResetForm(token);return}try{const {user}=await api('/api/me');if(user){me=user;showApp();await loadProjects();connectSocket();loadNotifications()}else showAuth()}catch{showAuth()}})();
 })();

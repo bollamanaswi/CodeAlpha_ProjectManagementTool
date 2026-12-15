@@ -1,4 +1,3 @@
-```html
 <!doctype html>
 <html lang="en">
 <head>
@@ -101,12 +100,50 @@
               placeholder="••••••••">
           </div>
 
+          <button type="button" id="forgot-password-button" class="text-button" style="align-self:flex-end">
+            Forgot password?
+          </button>
+
           <button class="button primary wide" id="auth-submit">
             Log in <span>→</span>
           </button>
 
           <div id="auth-error" class="error" role="alert"></div>
 
+        </form>
+
+        <form id="reset-form" class="form-stack" hidden>
+          <div class="field">
+            <label for="reset-password">New password</label>
+            <input
+              id="reset-password"
+              type="password"
+              minlength="8"
+              autocomplete="new-password"
+              placeholder="At least 8 characters"
+              required>
+          </div>
+
+          <div class="field">
+            <label for="reset-confirm-password">Confirm new password</label>
+            <input
+              id="reset-confirm-password"
+              type="password"
+              minlength="8"
+              autocomplete="new-password"
+              placeholder="Enter your new password again"
+              required>
+          </div>
+
+          <button class="button primary wide" id="reset-submit" type="submit">
+            Reset password <span>→</span>
+          </button>
+
+          <div id="reset-error" class="error" role="alert"></div>
+
+          <button type="button" id="back-to-login" class="text-button">
+            ← Back to login
+          </button>
         </form>
 
         <p class="switch-auth">
@@ -630,4 +667,3 @@
 
 </body>
 </html>
-```
